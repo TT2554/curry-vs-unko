@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>カレーVSうんこ 進行ツール</title>
+<style>
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--navy:#14213d;--red:#c0392b;--blue:#1f5fa8;--gold:#fca311;--gray:#3a4560}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--navy);color:#fff;font-family:"Meiryo","Yu Gothic",sans-serif}
+#app{min-height:100%;display:flex;flex-direction:column}
+#main{flex:1;padding:2vh 4vw;display:flex;flex-direction:column;justify-content:center;gap:1.6vh}
+#bar{display:flex;gap:1vw;justify-content:center;align-items:center;padding:1.2vh 2vw;background:#0c1428;flex-wrap:wrap}
+h1{font-size:clamp(28px,4vw,56px);margin:0}
+h2{font-size:clamp(28px,4.4vw,64px);margin:0}
+.tag{color:var(--gold);font-size:clamp(16px,1.8vw,26px)}
+.sub{font-size:clamp(16px,2vw,30px);margin:0}
+.cards{display:flex;gap:3vw}
+.card{flex:1;border-radius:20px;padding:2vh 1vw;text-align:center;transition:opacity .2s}
+.card.adv{background:var(--red)}.card.dis{background:var(--blue)}
+.card.dim{background:var(--gray);opacity:.55}
+.role{font-size:clamp(18px,2.2vw,32px)}
+.nm{font-size:clamp(30px,5.2vw,78px);font-weight:bold;word-break:break-all}
+.cards.big .card{padding:5vh 1vw}
+.time{font-size:clamp(80px,14vw,230px);font-weight:bold;text-align:center;color:var(--gold);line-height:1}
+.time.warn{color:#ff5a4f}
+.crit{display:flex;gap:2vw}.crit div{flex:1;background:var(--gold);color:#14213d;border-radius:16px;padding:3vh 1vw;text-align:center;font-size:clamp(24px,3.6vw,52px);font-weight:bold}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px;padding:1.2vh 1.6vw;font-size:clamp(14px,1.6vw,24px);background:#fff;color:#14213d}
+button.big{font-size:clamp(20px,2.6vw,40px);padding:3vh 2vw;background:var(--gold)}
+button.big small{display:block;font-size:.55em;margin-top:.4em}
+button.red{background:var(--red);color:#fff}button.blue{background:var(--blue);color:#fff}
+button.main{background:var(--gold);font-weight:bold}
+.row{display:flex;gap:2vw;flex-wrap:wrap}.row>*{flex:1}
+details{background:#0c1428;border-radius:12px;padding:1vh 1.4vw}
+summary{cursor:pointer;font-size:clamp(16px,1.8vw,24px)}
+label{display:inline-block;margin:.5vh 1vw .5vh 0;font-size:clamp(14px,1.4vw,20px)}
+input,select{font:inherit;padding:.5vh .6vw;border-radius:8px;border:0;font-size:clamp(14px,1.4vw,20px)}
+input[type=number]{width:5em}
+.note{color:#b9c2d8;font-size:clamp(13px,1.3vw,18px);margin:0}
+.center{text-align:center}
+.drum{font-size:clamp(60px,12vw,180px);text-align:center;animation:pulse .5s infinite alternate}
+.pulse{animation:pulse .5s infinite alternate}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.08)}}
+.win{font-size:clamp(50px,11vw,170px);color:var(--gold);font-weight:bold;text-align:center;line-height:1.1;word-break:break-all;animation:pop .9s both;text-shadow:0 0 30px rgba(252,163,17,.6)}
+@keyframes pop{0%{transform:scale(.2);opacity:0}70%{transform:scale(1.15);opacity:1}100%{transform:scale(1)}}
+</style>
+</head>
+<body>
+<div id="app"><div id="main"></div><div id="bar"></div></div>
+<script>
+var DEF={n:{A:"クラスA",B:"クラスB",C:"クラスC",D:"クラスD"},t:{s1:"（準決勝1のお題）",s2:"（準決勝2のお題）",f:"カレーとうんこどっちがいい？"},s:{ron:60,qa:180,fin:60,judge:120},w:{s1:"",s2:""}};
+var S=load(),view="home",cur=null,fSel=null,setOpen=false,tm=null,endAt=0;
+function clone(o){return JSON.parse(JSON.stringify(o))}
+function load(){var d=clone(DEF);try{var j=JSON.parse(localStorage.getItem("curry_v1"));if(j){["n","t","s","w"].forEach(function(k){Object.assign(d[k],j[k]||{})})}}catch(e){}return d}
+function save(){try{localStorage.setItem("curry_v1",JSON.stringify(S))}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function nm(k){return S.n[k]}
+function mInfo(m,p){return m==="s1"?{l:"準決勝1",t:S.t.s1}:m==="s2"?{l:"準決勝2",t:S.t.s2}:{l:"決勝",t:S.t.f}}
+function seq(){var T=S.s;function h(n){var x=n===1?"前半":"後半";return[
+{t:x+"｜① 立論（有利側）",spot:"adv",sec:T.ron,h:n},
+{t:x+"｜① 立論（不利側）",spot:"dis",sec:T.ron,h:n},
+{t:x+"｜② 質疑応答",spot:"both",sec:T.qa,h:n,sub:"質問・反論は自由（ターン制なし）"},
+{t:x+"｜③ 最終弁論（不利側）",spot:"dis",sec:T.fin,h:n,sub:"自分たちが優位だとアピール"}]}
+return[{t:"くじ引き結果",kind:"result",h:1}].concat(h(1),[{t:"立場交代！",kind:"swap",h:2}],h(2),[{t:"審査",kind:"judge",h:2,sec:T.judge}])}
+function fmt(s){return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2)}
+function setv(g,k,v){S[g][k]=g==="s"?Math.max(1,+v||1):v;save();render()}
+function resetW(){S.w={s1:"",s2:""};fSel=null;save();render()}
+function home(){
+ if(!fSel)fSel=[S.w.s1||"A",S.w.s2||"C"];
+ var opt=function(v){return["A","B","C","D"].map(function(k){return'<option value="'+k+'"'+(k===v?" selected":"")+">"+esc(nm(k))+"</option>"}).join("")};
+ var w=function(k,l){return S.w[k]?l+"勝者："+esc(nm(S.w[k]))+"　":""};
+ var inp=function(g,k,l,type){return'<label>'+l+' <input type="'+(type||"text")+'" value="'+esc(S[g][k])+'" onchange="setv(\''+g+"','"+k+"',this.value)\"></label>"};
+ return'<h1>カレーVSうんこ 進行ツール</h1><p class="note">試合を選ぶ → くじ引き結果を選ぶ → 画面の指示どおりに進行。Space＝タイマー開始/停止、→＝次へ、←＝前へ。</p>'
+ +'<div class="row"><button class="big" onclick="pick(\'s1\',[\'A\',\'B\'])">準決勝1<small>'+esc(nm("A"))+" vs "+esc(nm("B"))+'</small></button>'
+ +'<button class="big" onclick="pick(\'s2\',[\'C\',\'D\'])">準決勝2<small>'+esc(nm("C"))+" vs "+esc(nm("D"))+'</small></button></div>'
+ +'<div class="row" style="align-items:center"><div><label>決勝 <select id="f1" onchange="fSel[0]=this.value">'+opt(fSel[0])+'</select> vs <select id="f2" onchange="fSel[1]=this.value">'+opt(fSel[1])+'</select></label></div><button class="big" onclick="pickF()">決勝へ</button></div>'
+ +'<p class="note">'+w("s1","準決勝1 ")+w("s2","準決勝2 ")+(S.w.s1||S.w.s2?'<button onclick="resetW()">勝者の記録をリセット</button>':"")+'</p>'
+ +'<details'+(setOpen?" open":"")+' ontoggle="setOpen=this.open"><summary>設定（クラス名・お題・時間）</summary>'
+ +inp("n","A","クラスA")+inp("n","B","クラスB")+inp("n","C","クラスC")+inp("n","D","クラスD")+"<br>"
+ +inp("t","s1","準決勝1のお題")+inp("t","s2","準決勝2のお題")+inp("t","f","決勝のお題")+"<br>"
+ +inp("s","ron","立論(秒)","number")+inp("s","qa","質疑(秒)","number")+inp("s","fin","最終弁論(秒)","number")+inp("s","judge","審査(秒)","number")+"</details>";
+}
+function pick(m,p){cur={m:m,p:p,adv:null,dis:null,i:0,left:0,winner:null};stop();view="draw";render()}
+function pickF(){var a=document.getElementById("f1").value,b=document.getElementById("f2").value;if(a===b){alert("同じクラスが選ばれています");return}pick("f",[a,b])}
+function draw(){var mi=mInfo(cur.m),p=cur.p;
+ return'<div class="tag">'+mi.l+'</div><h2>お題：'+esc(mi.t)+'</h2><p class="sub">くじ引きで有利側（赤）になったクラスを選んでください</p>'
+ +'<div class="row"><button class="big red" onclick="go(\''+p[0]+'\')" style="color:#fff">'+esc(nm(p[0]))+'<small>が有利側（赤）</small></button>'
+ +'<button class="big blue" onclick="go(\''+p[1]+'\')" style="color:#fff">'+esc(nm(p[1]))+'<small>が有利側（赤）</small></button></div>'}
+function go(k){cur.adv=k;cur.dis=cur.p[0]===k?cur.p[1]:cur.p[0];view="run";setStep(0)}
+function setStep(i){stop();cur.i=i;cur.left=seq()[i].sec||0;render()}
+function step(d){var n=cur.i+d;if(n<0||n>=seq().length)return;setStep(n)}
+function stop(){if(tm){clearInterval(tm);tm=null}}
+function toggle(){var st=seq()[cur.i];if(!st.sec)return;if(tm){stop()}else{if(cur.left<=0)cur.left=st.sec;endAt=Date.now()+cur.left*1000;tm=setInterval(tick,200)}upd()}
+function resetT(){stop();cur.left=seq()[cur.i].sec||0;upd()}
+function tick(){cur.left=Math.max(0,Math.ceil((endAt-Date.now())/1000));upd();if(cur.left<=0){stop();beep();upd()}}
+function upd(){var e=document.getElementById("time"),b=document.getElementById("tbtn");if(e){e.textContent=fmt(cur.left);e.className="time"+(cur.left<=10&&cur.left>=0?" warn":"")}if(b)b.textContent=tm?"⏸ 停止 (Space)":"▶ 開始 (Space)"}
+function beep(){try{var c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator();o.connect(c.destination);o.frequency.value=880;o.start();setTimeout(function(){o.stop();c.close()},700)}catch(e){}}
+var revT=null,AC=null;
+function win(k){cur.winner=k;if(cur.m!=="f"){S.w[cur.m]=k;save()}else{cur.reveal=0;view="result"}render()}
+function actx(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==="suspended")AC.resume()}catch(e){}return AC}
+function roll(){var c=actx();if(!c)return;var n=Math.floor(c.sampleRate*.05),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<n;i++)d[i]=Math.random()*2-1;for(var k=0;k<60;k++){var s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=.05+k*.012;s.connect(g);g.connect(c.destination);s.start(c.currentTime+k*.05)}}
+function fanfare(){var c=actx();if(!c)return;[[523,0,.25],[659,.25,.25],[784,.5,.25],[1047,.75,.9]].forEach(function(n){var o=c.createOscillator(),g=c.createGain(),t=c.currentTime+n[1];o.type="triangle";o.frequency.value=n[0];g.gain.setValueAtTime(.3,t);g.gain.exponentialRampToValueAtTime(.001,t+n[2]);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+n[2]+.05)})}
+function reveal(){if(!cur||cur.reveal!==0)return;cur.reveal=1;roll();render();revT=setTimeout(function(){cur.reveal=2;fanfare();render()},3100)}
+var cfRaf=0;
+function confetti(){var c=document.getElementById("cf");if(!c)return;c.width=innerWidth;c.height=innerHeight;var x=c.getContext("2d"),cols=["#fca311","#c0392b","#1f5fa8","#ffffff","#2ecc71","#e91e8c"],ps=[];for(var i=0;i<220;i++)ps.push({x:Math.random()*c.width,y:-Math.random()*c.height,vx:Math.random()*4-2,vy:Math.random()*4+2,s:Math.random()*10+6,r:Math.random()*6,vr:Math.random()*.3-.15,c:cols[i%cols.length]});cancelAnimationFrame(cfRaf);(function f(){x.clearRect(0,0,c.width,c.height);if(view!=="result"||cur.reveal!==2)return;ps.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;if(p.y>c.height){p.y=-10;p.x=Math.random()*c.width}x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()});cfRaf=requestAnimationFrame(f)})()}
+function result(){var w=cur.winner,l=cur.p[0]===w?cur.p[1]:cur.p[0];
+ if(cur.reveal===0)return'<div class="tag center">決勝</div><h1 class="center">結果発表</h1><p class="sub center">審査員の採点が出そろいました…</p><div class="drum">🥁</div>';
+ if(cur.reveal===1)return'<h1 class="center pulse">結果発表…</h1><div class="drum">ドゥルルルル…</div>';
+ return'<canvas id="cf" style="position:fixed;inset:0;pointer-events:none"></canvas><p class="sub center">第30回KODAIRA祭「カレーVSうんこ」</p><div class="sub center">🏆 優勝は 🏆</div><div class="win">'+esc(nm(w))+'！</div><h2 class="center">おめでとう！！！🎉</h2><p class="sub center">最高の屁理屈と、会場を笑顔にした熱量に大きな拍手を！</p><p class="note center">準優勝：'+esc(nm(l))+'　の健闘にも盛大な拍手を！</p>'}
+function homeBack(){if(cur&&cur.i>0&&!confirm("進行中の試合を終了してホームに戻りますか？"))return;stop();clearTimeout(revT);view="home";fSel=null;render()}
+function run(){var st=seq()[cur.i],mi=mInfo(cur.m),sw=st.h===2,a=sw?cur.dis:cur.adv,d=sw?cur.adv:cur.dis;
+ var h='<div class="tag">'+mi.l+"｜お題："+esc(mi.t)+"｜"+(cur.i+1)+"/"+seq().length+"</div><h2>"+esc(st.t)+"</h2>";
+ if(st.sub)h+='<p class="sub">'+esc(st.sub)+"</p>";
+ if(st.kind==="judge"){
+  h+='<div class="crit"><div>熱量</div><div>話術</div><div>ぶっとび度</div></div><p class="sub">どちらが上手で面白い屁理屈だったか</p>';
+  h+='<div id="time" class="time"></div>';
+  h+=cur.winner?'<h2>'+(cur.m==="f"?"優勝：":"勝者：")+esc(nm(cur.winner))+"</h2>":'<div class="row"><button class="big" onclick="win(\''+cur.p[0]+'\')">'+(cur.m==="f"?"優勝：":"勝者：")+esc(nm(cur.p[0]))+'</button><button class="big" onclick="win(\''+cur.p[1]+'\')">'+(cur.m==="f"?"優勝：":"勝者：")+esc(nm(cur.p[1]))+"</button></div>";
+  return h}
+ var on=function(r){return st.spot==="both"||!st.spot||st.spot===r};
+ var card=function(r,k){return'<div class="card '+(on(r)?r:"dim")+'"><div class="role">'+(r==="adv"?"有利側（赤）":"不利側（青）")+'</div><div class="nm">'+esc(nm(k))+"</div></div>"};
+ h+='<div class="cards'+(st.kind?" big":"")+'">'+card("adv",a)+card("dis",d)+"</div>";
+ if(st.sec)h+='<div id="time" class="time"></div>';
+ return h}
+function bar(){
+ if(view==="home")return"";
+ if(view==="result")return(cur.reveal===0?'<button class="main" onclick="reveal()">🥁 発表する！ (Space)</button>':"")+'<button onclick="clearTimeout(revT);cur.winner=null;view=\'run\';render()">◀ 審査に戻る</button><button onclick="homeBack()">ホームへ</button>';
+ if(view==="draw")return'<button onclick="homeBack()">ホームへ</button>';
+ var st=seq()[cur.i];
+ return'<button onclick="step(-1)">◀ 前へ (←)</button>'+(st.sec?'<button class="main" id="tbtn" onclick="toggle()"></button><button onclick="resetT()">タイマーリセット</button>':"")+'<button onclick="step(1)">次へ ▶ (→)</button><button onclick="view=\'draw\';stop();render()">くじ結果を選び直す</button><button onclick="homeBack()">ホームへ</button>'}
+function render(){document.getElementById("main").innerHTML=view==="home"?home():view==="draw"?draw():view==="result"?result():run();document.getElementById("bar").innerHTML=bar();upd();if(view==="result"&&cur.reveal===2)confetti()}
+document.addEventListener("keydown",function(e){if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;if(view==="result"){if(e.code==="Space"){e.preventDefault();reveal()}return}if(view!=="run")return;
+ if(e.code==="Space"){e.preventDefault();toggle()}else if(e.key==="ArrowRight")step(1);else if(e.key==="ArrowLeft")step(-1)});
+render();
+</script>
+</body>
+</html>
